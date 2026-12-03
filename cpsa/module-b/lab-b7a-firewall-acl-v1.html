@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab B7-A: MCASense Firewall Configuration</title>
+<style>
+  :root {
+    --orange: #E84E0F;
+    --black: #1A1A1A;
+    --dark: #2a2a2a;
+    --mid: #444;
+    --light: #f5f5f5;
+    --border: #ddd;
+    --green: #2d6a2d;
+    --green-bg: #eafaea;
+    --amber: #7a4f00;
+    --amber-bg: #fff8e1;
+    --red: #8b0000;
+    --red-bg: #fff0f0;
+    --blue: #003580;
+    --blue-bg: #eef4ff;
+    --sense-bg: #1b2a3b;
+    --sense-mid: #243447;
+    --sense-border: #2e4460;
+    --sense-text: #c9d9e8;
+    --sense-accent: #3d9bd4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #fff; color: var(--black); font-size: 15px; line-height: 1.6; }
+
+  /* ---- HEADER ---- */
+  .header { background: var(--black); color: #fff; padding: 24px 40px; display: flex; align-items: center; justify-content: space-between; }
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .logo-block { background: var(--orange); color: #fff; font-weight: 900; font-size: 20px; padding: 8px 14px; letter-spacing: 1px; }
+  .course-title { font-size: 13px; color: #aaa; margin-top: 2px; }
+  .lab-badge { background: var(--orange); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 3px; letter-spacing: 1px; }
+  .hero { background: var(--dark); color: #fff; padding: 32px 40px; border-bottom: 4px solid var(--orange); }
+  .hero-meta { display: flex; gap: 24px; margin-bottom: 12px; flex-wrap: wrap; }
+  .hero-meta span { font-size: 12px; color: #aaa; }
+  .hero-meta strong { color: #fff; }
+  .hero h1 { font-size: 26px; font-weight: 800; margin-bottom: 6px; }
+  .hero p { color: #ccc; font-size: 14px; max-width: 700px; }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+  .section { margin-bottom: 32px; }
+  .section-title { font-size: 17px; font-weight: 700; color: var(--orange); border-bottom: 2px solid var(--orange); padding-bottom: 6px; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .callout { border-radius: 4px; padding: 12px 16px; margin: 12px 0; font-size: 13px; display: flex; gap: 10px; }
+  .callout-icon { font-size: 16px; flex-shrink: 0; }
+  .callout.info { background: var(--blue-bg); border-left: 4px solid var(--blue); color: var(--blue); }
+  .callout.warn { background: var(--amber-bg); border-left: 4px solid #c8a000; color: var(--amber); }
+  .callout.tip { background: var(--green-bg); border-left: 4px solid var(--green); color: var(--green); }
+  .callout.exam { background: #fdf0ff; border-left: 4px solid #7b2d8b; color: #5a1d6e; }
+
+  .objective-list { list-style: none; }
+  .objective-list li { padding: 8px 0 8px 28px; position: relative; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .objective-list li:before { content: "▶"; color: var(--orange); position: absolute; left: 0; font-size: 11px; top: 10px; }
+  .objective-list li:last-child { border-bottom: none; }
+
+  /* ---- SCENARIO TABS ---- */
+  .scenario-tabs { display: flex; gap: 0; border-bottom: 2px solid var(--orange); margin-bottom: 24px; }
+  .tab-btn { padding: 10px 24px; border: none; background: var(--light); font-weight: 700; font-size: 14px; cursor: pointer; color: #666; border-radius: 4px 4px 0 0; border: 1px solid var(--border); border-bottom: none; margin-right: 4px; transition: all 0.2s; }
+  .tab-btn.active { background: var(--orange); color: #fff; border-color: var(--orange); }
+  .tab-btn:hover:not(.active) { background: #e8e8e8; }
+  .scenario-panel { display: none; }
+  .scenario-panel.active { display: block; }
+
+  /* ---- TWO-COL LAYOUT ---- */
+  .lab-layout { display: grid; grid-template-columns: 320px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 800px) { .lab-layout { grid-template-columns: 1fr; } }
+
+  /* ---- SCENARIO BRIEF ---- */
+  .brief-card { background: var(--dark); color: #fff; border-radius: 6px; padding: 20px; border: 2px solid var(--orange); }
+  .brief-card h3 { color: var(--orange); font-size: 14px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+  .brief-card p { font-size: 13px; color: #ccc; margin-bottom: 10px; line-height: 1.6; }
+  .network-diagram { background: #111; border-radius: 4px; padding: 14px; margin: 12px 0; font-family: monospace; font-size: 12px; color: #9cdcfe; line-height: 2; }
+  .network-diagram .label { color: #6a9955; }
+  .req-list { list-style: none; margin-top: 10px; }
+  .req-list li { font-size: 13px; color: #ccc; padding: 6px 0 6px 20px; position: relative; border-bottom: 1px solid #333; }
+  .req-list li:before { content: "→"; color: var(--orange); position: absolute; left: 0; }
+  .req-list li:last-child { border-bottom: none; }
+  .req-list li.must-allow { color: #7ec87e; }
+  .req-list li.must-block { color: #e87e7e; }
+
+  /* ---- TRAFFIC MONITOR ---- */
+  .traffic-monitor { background: #111; border-radius: 4px; padding: 12px; margin-top: 16px; }
+  .traffic-monitor h4 { color: var(--sense-accent); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .traffic-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #222; font-size: 12px; font-family: monospace; }
+  .traffic-row:last-child { border-bottom: none; }
+  .traffic-row .src { color: #9cdcfe; }
+  .traffic-row .arrow { color: #555; }
+  .traffic-row .dst { color: #ce9178; }
+  .traffic-row .port { color: #b5cea8; }
+  .traffic-light { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; transition: background 0.4s, box-shadow 0.4s; }
+  .traffic-light.green { background: #2ecc40; box-shadow: 0 0 8px #2ecc40; }
+  .traffic-light.red { background: #ff4136; box-shadow: 0 0 8px #ff4136; }
+  .traffic-light.pending { background: #555; }
+  .traffic-status { font-size: 11px; margin-left: auto; padding: 2px 6px; border-radius: 3px; font-weight: 700; }
+  .traffic-status.allowed { background: #1a3a1a; color: #2ecc40; }
+  .traffic-status.blocked { background: #3a1a1a; color: #ff4136; }
+  .traffic-status.pending { background: #333; color: #666; }
+
+  /* ---- MCASENSE UI ---- */
+  .mcasense { background: var(--sense-bg); border-radius: 6px; overflow: hidden; border: 1px solid var(--sense-border); }
+  .mcasense-topbar { background: #111d2b; padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--sense-border); }
+  .mcasense-logo { font-weight: 900; font-size: 15px; color: var(--sense-accent); letter-spacing: 1px; }
+  .mcasense-logo span { color: #fff; }
+  .mcasense-nav { display: flex; gap: 0; margin-left: auto; }
+  .mcasense-nav a { color: #aaa; font-size: 12px; padding: 4px 10px; cursor: default; }
+  .mcasense-nav a.active { color: var(--sense-accent); border-bottom: 2px solid var(--sense-accent); }
+
+  .mcasense-toolbar { background: var(--sense-mid); padding: 8px 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--sense-border); }
+  .mcasense-toolbar h4 { color: var(--sense-text); font-size: 13px; font-weight: 700; flex: 1; }
+  .btn-add { background: #1a6e3c; color: #fff; border: none; padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: 3px; cursor: pointer; }
+  .btn-add:hover { background: #22914f; }
+  .btn-test { background: var(--sense-accent); color: #fff; border: none; padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: 3px; cursor: pointer; }
+  .btn-test:hover { background: #2b80b5; }
+  .btn-clear { background: #6b2020; color: #fff; border: none; padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: 3px; cursor: pointer; }
+  .btn-clear:hover { background: #8b2a2a; }
+  .btn-save-progress { background: #2a4a6b; color: #fff; border: none; padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: 3px; cursor: pointer; }
+  .btn-save-progress:hover { background: #3a6a9b; }
+  .save-toast { display: none; position: fixed; bottom: 24px; right: 24px; background: #0d2e0d; color: #2ecc40; border: 2px solid #2ecc40; border-radius: 6px; padding: 12px 20px; font-weight: 700; font-size: 14px; z-index: 200; animation: fadein 0.3s; }
+  .save-toast.show { display: block; }
+  @keyframes fadein { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform: none; } }
+  .save-indicator { font-size: 11px; color: #556; margin-left: 8px; font-style: italic; }
+
+  /* ---- RULE TABLE ---- */
+  .rule-table-wrap { overflow-x: auto; }
+  .rule-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .rule-table th { background: #111d2b; color: var(--sense-accent); padding: 8px 10px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--sense-border); white-space: nowrap; }
+  .rule-table td { padding: 7px 10px; border-bottom: 1px solid var(--sense-border); color: var(--sense-text); vertical-align: middle; }
+  .rule-table tr:hover td { background: rgba(255,255,255,0.03); }
+  .rule-table .empty-row td { text-align: center; color: #445; padding: 20px; font-style: italic; }
+
+  .rule-num { color: #556; font-size: 11px; }
+  .action-allow { background: #1a3a1a; color: #5fcc7f; padding: 2px 8px; border-radius: 3px; font-weight: 700; font-size: 11px; }
+  .action-deny { background: #3a1a1a; color: #cc5f5f; padding: 2px 8px; border-radius: 3px; font-weight: 700; font-size: 11px; }
+  .proto-badge { background: #1a2a3a; color: #7ec8e8; padding: 2px 7px; border-radius: 3px; font-size: 11px; font-family: monospace; }
+  .ip-text { font-family: monospace; color: #ce9178; }
+  .port-text { font-family: monospace; color: #b5cea8; }
+
+  .btn-move { background: none; border: 1px solid var(--sense-border); color: #aaa; width: 22px; height: 22px; border-radius: 3px; cursor: pointer; font-size: 11px; padding: 0; line-height: 1; }
+  .btn-move:hover { background: var(--sense-mid); color: #fff; }
+  .btn-del { background: none; border: 1px solid #4a2020; color: #cc5f5f; width: 22px; height: 22px; border-radius: 3px; cursor: pointer; font-size: 13px; padding: 0; line-height: 1; }
+  .btn-del:hover { background: #3a1a1a; }
+  .order-btns { display: flex; gap: 3px; }
+
+  /* ---- DRAG AND DROP ---- */
+  .rule-table tr[draggable] { cursor: grab; transition: background 0.15s; }
+  .rule-table tr[draggable]:active { cursor: grabbing; }
+  .rule-table tr.dragging { opacity: 0.4; background: rgba(61,155,212,0.1) !important; }
+  .rule-table tr.drag-over { border-top: 3px solid var(--sense-accent); background: rgba(61,155,212,0.08) !important; }
+  .drag-handle { color: #445; font-size: 14px; cursor: grab; padding: 0 6px; user-select: none; letter-spacing: -2px; }
+  .drag-handle:hover { color: var(--sense-accent); }
+
+  /* ---- WRONG ORDER WARNING ---- */
+  @keyframes pulse-warn { 0%,100% { background: transparent; } 50% { background: rgba(255,65,54,0.18); } }
+  .rule-table tr.order-warn td { animation: pulse-warn 1.2s ease-in-out infinite; }
+  .order-warn-badge { background: #3a1a1a; color: #ff6b6b; font-size: 10px; padding: 2px 6px; border-radius: 3px; margin-left: 6px; font-weight: 700; letter-spacing: 0.5px; }
+
+  /* ---- IMPLICIT DENY ROW ---- */
+  .implicit-row td { background: #1a1a2a; color: #446; font-style: italic; font-size: 11px; }
+  .implicit-deny-badge { color: #446; font-size: 11px; }
+
+  /* ---- ADD RULE MODAL ---- */
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--sense-bg); border: 1px solid var(--sense-accent); border-radius: 6px; padding: 24px; width: 480px; max-width: 95vw; }
+  .modal h3 { color: var(--sense-accent); font-size: 15px; margin-bottom: 18px; border-bottom: 1px solid var(--sense-border); padding-bottom: 10px; }
+  .form-row { margin-bottom: 14px; }
+  .form-row label { display: block; color: var(--sense-text); font-size: 12px; font-weight: 700; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-row select, .form-row input { width: 100%; background: #111d2b; border: 1px solid var(--sense-border); color: var(--sense-text); padding: 8px 10px; border-radius: 3px; font-size: 13px; }
+  .form-row select:focus, .form-row input:focus { outline: none; border-color: var(--sense-accent); }
+  .form-row .hint { font-size: 11px; color: #556; margin-top: 4px; }
+  .form-row-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+  .btn-save { background: #1a6e3c; color: #fff; border: none; padding: 8px 20px; font-size: 13px; font-weight: 700; border-radius: 3px; cursor: pointer; }
+  .btn-save:hover { background: #22914f; }
+  .btn-cancel { background: #333; color: #aaa; border: none; padding: 8px 20px; font-size: 13px; font-weight: 700; border-radius: 3px; cursor: pointer; }
+  .btn-cancel:hover { background: #444; }
+
+  /* ---- RESULT BANNER ---- */
+  .result-banner { display: none; border-radius: 4px; padding: 14px 20px; margin-top: 12px; font-size: 14px; font-weight: 700; text-align: center; }
+  .result-banner.success { background: #0d2e0d; color: #2ecc40; border: 2px solid #2ecc40; display: block; }
+  .result-banner.fail { background: #2e0d0d; color: #ff4136; border: 2px solid #ff4136; display: block; }
+  .result-banner.partial { background: #2e220d; color: #ffb700; border: 2px solid #ffb700; display: block; }
+
+  /* ---- SCENARIO 2 - ORDER ---- */
+  .order-hint { background: #1a2a1a; border: 1px solid #2a4a2a; border-radius: 4px; padding: 10px 14px; font-size: 12px; color: #7ec87e; margin-bottom: 10px; }
+
+  /* ---- FOOTER ---- */
+  .footer { background: var(--black); color: #666; font-size: 12px; text-align: center; padding: 16px; margin-top: 40px; }
+
+  /* ---- STEP CARDS ---- */
+  .step { background: #fff; border: 1px solid var(--border); border-radius: 4px; margin-bottom: 20px; overflow: hidden; }
+  .step-header { background: var(--black); color: #fff; padding: 10px 16px; display: flex; align-items: center; gap: 12px; }
+  .step-num { background: var(--orange); color: #fff; font-weight: 900; font-size: 13px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .step-title { font-weight: 700; font-size: 15px; }
+  .step-body { padding: 16px 20px; }
+  .step-body p { margin-bottom: 10px; font-size: 14px; }
+
+  /* ---- VICTORY ---- */
+  .victory-bar { display: none; background: linear-gradient(90deg, #0d2e0d, #1a4a1a); border: 2px solid #2ecc40; border-radius: 6px; padding: 20px; text-align: center; margin-top: 16px; }
+  .victory-bar.show { display: block; }
+  .victory-bar h3 { color: #2ecc40; font-size: 20px; margin-bottom: 6px; }
+  .victory-bar p { color: #aaa; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo-block">MCA</div>
+    <div>
+      <div style="font-weight:700;font-size:16px;">My Cyber Academy</div>
+      <div class="course-title">CREST CPSA - Module B: Core Technical Skills</div>
+    </div>
+  </div>
+  <div class="lab-badge">LAB B7-A</div>
+</div>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-meta">
+    <span><strong>Module:</strong> B7 - Firewall and ACL Analysis</span>
+    <span><strong>Type:</strong> Interactive Simulation</span>
+    <span><strong>Difficulty:</strong> Intermediate</span>
+    <span><strong>Est. Time:</strong> 25 mins</span>
+  </div>
+  <h1>MCASense - Firewall Rule Configuration</h1>
+  <p>Build real firewall rulesets against live scenarios. Watch attacker traffic in real time - your rules determine whether the lights go green or red.</p>
+</div>
+
+<div class="container">
+
+  <!-- OBJECTIVES -->
+  <div class="section">
+    <div class="section-title">Learning Objectives</div>
+    <ul class="objective-list">
+      <li>Understand how stateful firewall rules are evaluated in order</li>
+      <li>Write rules using Action, Protocol, Source, Destination, and Port</li>
+      <li>Understand the implicit deny - the invisible rule at the bottom of every ruleset</li>
+      <li>Identify why rule order matters and what happens when rules are in the wrong sequence</li>
+      <li>Recognise how a pentester maps and tests firewall rulesets during an engagement</li>
+    </ul>
+  </div>
+
+  <div class="callout info">
+    <span class="callout-icon">ℹ</span>
+    <div><strong>MCASense</strong> is a simulated firewall interface based on real-world tools like OPNsense and pfSense. The logic is identical to production firewalls - what you learn here applies directly to the exam and to real engagements.</div>
+  </div>
+
+  <!-- BACKGROUND -->
+  <div class="section">
+    <div class="section-title">Background - How Firewall Rules Work</div>
+    <div class="step">
+      <div class="step-header"><div class="step-num">1</div><div class="step-title">Rules are evaluated top to bottom</div></div>
+      <div class="step-body">
+        <p>When a packet arrives, the firewall checks rule 1 first. If it matches - action taken, done. If not, rule 2. If not, rule 3. The first match wins. This is why order is critical.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-header"><div class="step-num">2</div><div class="step-title">The implicit deny</div></div>
+      <div class="step-body">
+        <p>Every firewall has an invisible rule at the very bottom: <strong>Deny All</strong>. You will never see it in the UI - it is always there. If a packet does not match any rule you wrote, it is blocked. This is what "default deny" means.</p>
+        <div class="callout exam">
+          <span class="callout-icon">🎓</span>
+          <div><strong>Exam note:</strong> The CPSA exam will ask about implicit deny. The answer is always: if no rule matches, traffic is denied. It is implicit because it does not need to be written - it is enforced automatically.</div>
+        </div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-header"><div class="step-num">3</div><div class="step-title">As a pentester, why do you care?</div></div>
+      <div class="step-body">
+        <p>During an engagement you need to understand what traffic will make it in and out. A misconfigured firewall - wrong rule order, overly permissive rules, forgotten allow rules - is one of the most common findings on internal network tests. You need to be able to read a ruleset and immediately spot the gaps.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCENARIO TABS -->
+  <div class="section">
+    <div class="section-title">Scenarios</div>
+    <div class="scenario-tabs">
+      <button class="tab-btn active" onclick="switchTab(1)">Scenario 1 - Build the Rules</button>
+      <button class="tab-btn" onclick="switchTab(2)">Scenario 2 - Fix the Order</button>
+    </div>
+
+    <!-- ===== SCENARIO 1 ===== -->
+    <div class="scenario-panel active" id="panel-1">
+      <div class="lab-layout">
+
+        <!-- LEFT: BRIEF -->
+        <div>
+          <div class="brief-card">
+            <h3>Mission Brief</h3>
+            <p>You are configuring the perimeter firewall for a small company. Your job is to write rules that allow legitimate traffic while blocking the attacker who has been probing the network.</p>
+            <div class="network-diagram">
+<span class="label">[INTERNET / ATTACKER]</span>
+  10.10.10.5
+
+       |
+  [ FIREWALL ] &lt;-- you are here
+       |
+<span class="label">[INTERNAL NETWORK]</span>
+  Web Server:   192.168.1.50
+  Admin PC:     192.168.1.10
+  DB Server:    192.168.1.80
+            </div>
+            <p style="font-size:12px;color:#aaa;margin-top:8px;">Rules required:</p>
+            <ul class="req-list">
+              <li class="must-allow">ALLOW: Admin PC (192.168.1.10) SSH to web server port 22</li>
+              <li class="must-allow">ALLOW: Anyone to reach web server port 80 (HTTP)</li>
+              <li class="must-allow">ALLOW: Anyone to reach web server port 443 (HTTPS)</li>
+              <li class="must-block">BLOCK: Attacker 10.10.10.5 from reaching anything</li>
+              <li class="must-block">BLOCK: All other traffic (implicit deny handles this)</li>
+            </ul>
+          </div>
+
+          <!-- TRAFFIC MONITOR -->
+          <div class="traffic-monitor">
+            <h4>Live Traffic Monitor</h4>
+            <div class="traffic-row">
+              <div class="traffic-light pending" id="s1-light-1"></div>
+              <span class="src">10.10.10.5</span><span class="arrow">→</span><span class="dst">192.168.1.50</span><span class="port">:80</span>
+              <span class="traffic-status pending" id="s1-status-1">UNTESTED</span>
+            </div>
+            <div class="traffic-row">
+              <div class="traffic-light pending" id="s1-light-2"></div>
+              <span class="src">10.10.10.5</span><span class="arrow">→</span><span class="dst">192.168.1.50</span><span class="port">:22</span>
+              <span class="traffic-status pending" id="s1-status-2">UNTESTED</span>
+            </div>
+            <div class="traffic-row">
+              <div class="traffic-light pending" id="s1-light-3"></div>
+              <span class="src">10.10.10.5</span><span class="arrow">→</span><span class="dst">192.168.1.80</span><span class="port">:3306</span>
+              <span class="traffic-status pending" id="s1-status-3">UNTESTED</span>
+            </div>
+            <div class="traffic-row">
+              <div class="traffic-light pending" id="s1-light-4"></div>
+              <span class="src">192.168.1.10</span><span class="arrow">→</span><span class="dst">192.168.1.50</span><span class="port">:22</span>
+              <span class="traffic-status pending" id="s1-status-4">UNTESTED</span>
+            </div>
+            <div class="traffic-row">
+              <div class="traffic-light pending" id="s1-light-5"></div>
+              <span class="src">0.0.0.0/0</span><span class="arrow">→</span><span class="dst">192.168.1.50</span><span class="port">:80</span>
+              <span class="traffic-status pending" id="s1-status-5">UNTESTED</span>
+            </div>
+            <div class="traffic-row">
+              <div class="traffic-light pending" id="s1-light-6"></div>
+              <span class="src">0.0.0.0/0</span><span class="arrow">→</span><span class="dst">192.168.1.50</span><span class="port">:443</span>
+              <span class="traffic-status pending" id="s1-status-6">UNTESTED</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: MCASENSE -->
+        <div>
+          <div class="mcasense">
+            <div class="mcasense-topbar">
+              <div class="mcasense-logo">MCA<span>Sense</span></div>
+              <div style="font-size:11px;color:#556;margin-left:8px;">v2.4.1 - Firewall Simulation</div>
+              <div class="mcasense-nav" style="margin-left:auto;">
+                <a>Dashboard</a>
+                <a class="active">Firewall</a>
+                <a>Interfaces</a>
+                <a>VPN</a>
+              </div>
+            </div>
+            <div class="mcasense-toolbar">
+              <h4>Firewall &gt; Rules &gt; WAN</h4>
+              <button class="btn-add" onclick="openModal(1)">+ Add Rule</button>
+              <button class="btn-test" onclick="testFirewall(1)">Test Firewall</button>
+              <button class="btn-save-progress" onclick="saveProgress()">💾 Save Progress</button>
+              <button class="btn-clear" onclick="clearRules(1)">Clear All</button>
+              <span class="save-indicator" id="save-indicator"></span>
+            </div>
+            <div class="rule-table-wrap">
+              <table class="rule-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Action</th>
+                    <th>Proto</th>
+                    <th>Source</th>
+                    <th>Dest</th>
+                    <th>Port</th>
+                    <th>Description</th>
+                    <th>Order</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="s1-rule-body">
+                  <tr class="empty-row" id="s1-empty">
+                    <td colspan="9">No rules configured. Add rules above to control traffic.</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr class="implicit-row">
+                    <td colspan="9"><span class="implicit-deny-badge">* Implicit Deny All - any traffic not matching a rule above is blocked *</span></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+          <div class="result-banner" id="s1-result"></div>
+          <div class="victory-bar" id="s1-victory">
+            <h3>FIREWALL SECURED</h3>
+            <p>All attacker traffic is blocked. All legitimate traffic is passing. The lights are red. Well done.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SCENARIO 2 ===== -->
+    <div class="scenario-panel" id="panel-2">
+      <div class="lab-layout">
+
+        <!-- LEFT: BRIEF -->
+        <div>
+          <div class="brief-card">
+            <h3>Scenario 2 - Fix the Order</h3>
+            <p>A junior admin has configured the firewall but the rules are in the wrong order. The attacker is still getting through. Your job is to drag the rules into the correct sequence.</p>
+            <div class="network-diagram">
+<span class="label">[ATTACKER]</span>  10.99.99.1
+       |
+  [ FIREWALL ]
+       |
+<span class="label">[WEB SERVER]</span>  192.168.1.50
+            </div>
+            <p style="font-size:12px;color:#aaa;margin-top:8px;">The rules are correct - the ORDER is wrong.</p>
+            <ul class="req-list">
+              <li class="must-block">BLOCK: Attacker 10.99.99.1 from port 80</li>
+              <li class="must-allow">ALLOW: Everyone else on port 80</li>
+              <li class="must-block">Rule order is causing the block to be ignored</li>
+            </ul>
+            <div class="callout warn" style="margin-top:12px;">
+              <span class="callout-icon">⚠</span>
+              <div style="font-size:12px;">The "Allow Any" rule is currently sitting above the "Deny Attacker" rule. The firewall matches Allow Any first and lets the attacker through before it even reads the deny rule.</div>
+            </div>
+          </div>
+
+          <!-- TRAFFIC MONITOR S2 -->
+          <div class="traffic-monitor">
+            <h4>Live Traffic Monitor</h4>
+            <div class="traffic-row">
+              <div class="traffic-light pending" id="s2-light-1"></div>
+              <span class="src">10.99.99.1</span><span class="arrow">→</span><span class="dst">192.168.1.50</span><span class="port">:80</span>
+              <span class="traffic-status pending" id="s2-status-1">UNTESTED</span>
+            </div>
+            <div class="traffic-row">
+              <div class="traffic-light pending" id="s2-light-2"></div>
+              <span class="src">203.0.113.5</span><span class="arrow">→</span><span class="dst">192.168.1.50</span><span class="port">:80</span>
+              <span class="traffic-status pending" id="s2-status-2">UNTESTED</span>
+            </div>
+            <div class="traffic-row">
+              <div class="traffic-light pending" id="s2-light-3"></div>
+              <span class="src">198.51.100.1</span><span class="arrow">→</span><span class="dst">192.168.1.50</span><span class="port">:80</span>
+              <span class="traffic-status pending" id="s2-status-3">UNTESTED</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: MCASENSE S2 -->
+        <div>
+          <div class="mcasense">
+            <div class="mcasense-topbar">
+              <div class="mcasense-logo">MCA<span>Sense</span></div>
+              <div style="font-size:11px;color:#556;margin-left:8px;">v2.4.1 - Firewall Simulation</div>
+              <div class="mcasense-nav" style="margin-left:auto;">
+                <a>Dashboard</a>
+                <a class="active">Firewall</a>
+                <a>Interfaces</a>
+                <a>VPN</a>
+              </div>
+            </div>
+            <div class="mcasense-toolbar">
+              <h4>Firewall &gt; Rules &gt; WAN - Reorder to Fix</h4>
+              <button class="btn-test" onclick="testFirewall(2)">Test Firewall</button>
+              <button class="btn-add" style="background:#444;cursor:default;">Rules Locked</button>
+            </div>
+            <div class="order-hint">Use the ▲ ▼ arrows to reorder the rules. The deny rule must be evaluated BEFORE the allow rule to block the attacker.</div>
+            <div class="rule-table-wrap">
+              <table class="rule-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Action</th>
+                    <th>Proto</th>
+                    <th>Source</th>
+                    <th>Dest</th>
+                    <th>Port</th>
+                    <th>Description</th>
+                    <th>Order</th>
+                  </tr>
+                </thead>
+                <tbody id="s2-rule-body">
+                  <!-- Populated by JS -->
+                </tbody>
+                <tfoot>
+                  <tr class="implicit-row">
+                    <td colspan="8"><span class="implicit-deny-badge">* Implicit Deny All *</span></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+          <div class="result-banner" id="s2-result"></div>
+          <div class="victory-bar" id="s2-victory">
+            <h3>RULE ORDER FIXED</h3>
+            <p>The deny rule now sits above the allow rule. The attacker hits the deny first and is blocked. All other traffic continues to flow.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- REFLECTION -->
+      <div class="callout exam" style="margin-top:20px;">
+        <span class="callout-icon">🎓</span>
+        <div><strong>Key takeaway:</strong> "Allow Any:80" sitting above "Deny 10.99.99.1:80" means the attacker ALWAYS gets through. The firewall does not look at all rules and pick the most specific - it stops at the first match. Specific blocks must always sit above broad allows. This is one of the most common firewall misconfigurations found on real engagements.</div>
+      </div>
+    </div>
+
+  </div><!-- end scenario tabs -->
+
+  <!-- REFLECTION QUESTIONS -->
+  <div class="section" style="margin-top:32px;">
+    <div class="section-title">Reflection Questions</div>
+    <div class="callout info">
+      <span class="callout-icon">💬</span>
+      <div>
+        <strong>Discuss with your trainer:</strong>
+        <ol style="margin-top:8px;padding-left:20px;font-size:14px;line-height:2;">
+          <li>What would happen if you deleted all your rules? What traffic would be allowed?</li>
+          <li>An attacker is at 10.10.10.5. You write "Deny 10.10.10.0/24". Would traffic from 10.10.11.1 be blocked?</li>
+          <li>Why do stateful firewalls not need a rule to allow return traffic?</li>
+          <li>On a pentest you discover "Allow Any Any" at rule 1. What does this tell you?</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+</div><!-- container -->
+
+<!-- ADD RULE MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3>Add Firewall Rule</h3>
+    <div class="form-row-two">
+      <div class="form-row">
+        <label>Action</label>
+        <select id="f-action">
+          <option value="allow">Allow</option>
+          <option value="deny">Deny</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Protocol</label>
+        <select id="f-proto">
+          <option value="TCP">TCP</option>
+          <option value="UDP">UDP</option>
+          <option value="TCP/UDP">TCP/UDP</option>
+          <option value="Any">Any</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Source IP / Range</label>
+      <input type="text" id="f-src" placeholder="e.g. 10.10.10.5 or 0.0.0.0/0 for any">
+      <div class="hint">Use 0.0.0.0/0 to mean "any source". Use a specific IP to target one host.</div>
+    </div>
+    <div class="form-row">
+      <label>Destination IP</label>
+      <input type="text" id="f-dst" placeholder="e.g. 192.168.1.50 or any">
+    </div>
+    <div class="form-row">
+      <label>Destination Port</label>
+      <input type="text" id="f-port" placeholder="e.g. 80, 443, 22, or any">
+    </div>
+    <div class="form-row">
+      <label>Description</label>
+      <input type="text" id="f-desc" placeholder="e.g. Block attacker SSH">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveRule()">Add Rule</button>
+    </div>
+  </div>
+</div>
+
+<div class="save-toast" id="save-toast">Progress saved to your browser</div>
+
+<div class="footer">
+  <span>My Cyber Academy</span> &nbsp;|&nbsp; CREST CPSA &nbsp;|&nbsp; Module B - Core Technical Skills &nbsp;|&nbsp; Lab B7-A &nbsp;|&nbsp; mycyberacademy.co.uk
+</div>
+
+<script>
+// ---- STATE ----
+let s1Rules = [];
+let s2Rules = [
+  { action:'allow', proto:'TCP', src:'0.0.0.0/0', dst:'192.168.1.50', port:'80', desc:'Allow HTTP from anyone', id: 'r1' },
+  { action:'deny',  proto:'TCP', src:'10.99.99.1', dst:'192.168.1.50', port:'80', desc:'Block attacker HTTP',   id: 'r2' },
+];
+let activeScenario = 1;
+
+// ---- TABS ----
+function switchTab(n) {
+  activeScenario = n;
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', i===n-1));
+  document.querySelectorAll('.scenario-panel').forEach((p,i) => p.classList.toggle('active', i===n-1));
+  if(n===2) renderS2();
+}
+
+// ---- MODAL ----
+function openModal(scenario) {
+  document.getElementById('f-action').value = 'allow';
+  document.getElementById('f-proto').value = 'TCP';
+  document.getElementById('f-src').value = '';
+  document.getElementById('f-dst').value = '';
+  document.getElementById('f-port').value = '';
+  document.getElementById('f-desc').value = '';
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+}
+function saveRule() {
+  const rule = {
+    action: document.getElementById('f-action').value,
+    proto:  document.getElementById('f-proto').value,
+    src:    document.getElementById('f-src').value.trim() || 'any',
+    dst:    document.getElementById('f-dst').value.trim() || 'any',
+    port:   document.getElementById('f-port').value.trim() || 'any',
+    desc:   document.getElementById('f-desc').value.trim() || '',
+    id:     'r' + Date.now()
+  };
+  s1Rules.push(rule);
+  renderS1();
+  closeModal();
+  resetResults(1);
+  autoSave();
+}
+
+// ---- DRAG STATE ----
+let dragSrcIdx = null;
+let dragScenario = null;
+
+function renderS1() {
+  const tbody = document.getElementById('s1-rule-body');
+  if(s1Rules.length === 0) {
+    tbody.innerHTML = '<tr class="empty-row" id="s1-empty"><td colspan="9">No rules configured. Add rules above to control traffic.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = s1Rules.map((r,i) => `
+    <tr draggable="true" data-idx="${i}" data-scenario="1">
+      <td class="rule-num"><span class="drag-handle" title="Drag to reorder">⠿⠿</span>${i+1}</td>
+      <td><span class="action-${r.action}">${r.action.toUpperCase()}</span></td>
+      <td><span class="proto-badge">${r.proto}</span></td>
+      <td class="ip-text">${r.src}</td>
+      <td class="ip-text">${r.dst}</td>
+      <td class="port-text">${r.port}</td>
+      <td style="color:#778;font-size:12px;">${r.desc}</td>
+      <td>
+        <div class="order-btns">
+          ${i>0 ? `<button class="btn-move" onclick="moveRule(1,${i},-1)">▲</button>` : '<button class="btn-move" style="opacity:0.2" disabled>▲</button>'}
+          ${i<s1Rules.length-1 ? `<button class="btn-move" onclick="moveRule(1,${i},1)">▼</button>` : '<button class="btn-move" style="opacity:0.2" disabled>▼</button>'}
+        </div>
+      </td>
+      <td><button class="btn-del" onclick="deleteRule(1,${i})">✕</button></td>
+    </tr>
+  `).join('');
+  attachDragListeners('s1-rule-body', 1);
+}
+
+function renderS2() {
+  const tbody = document.getElementById('s2-rule-body');
+  // Detect wrong order: deny below allow for same dst/port
+  const allowIdx = s2Rules.findIndex(r => r.action==='allow' && r.src==='0.0.0.0/0');
+  const denyIdx  = s2Rules.findIndex(r => r.action==='deny'  && r.src==='10.99.99.1');
+  const wrongOrder = allowIdx < denyIdx;
+
+  tbody.innerHTML = s2Rules.map((r,i) => {
+    const isWarn = wrongOrder && r.action==='allow' && r.src==='0.0.0.0/0';
+    const warnBadge = isWarn ? '<span class="order-warn-badge">FIRES FIRST - WRONG</span>' : '';
+    return `
+    <tr draggable="true" data-idx="${i}" data-scenario="2" class="${isWarn ? 'order-warn' : ''}">
+      <td class="rule-num"><span class="drag-handle" title="Drag to reorder">⠿⠿</span>${i+1}</td>
+      <td><span class="action-${r.action}">${r.action.toUpperCase()}</span></td>
+      <td><span class="proto-badge">${r.proto}</span></td>
+      <td class="ip-text">${r.src}</td>
+      <td class="ip-text">${r.dst}</td>
+      <td class="port-text">${r.port}</td>
+      <td style="color:#778;font-size:12px;">${r.desc}${warnBadge}</td>
+      <td>
+        <div class="order-btns">
+          ${i>0 ? `<button class="btn-move" onclick="moveRule(2,${i},-1)">▲</button>` : '<button class="btn-move" style="opacity:0.2" disabled>▲</button>'}
+          ${i<s2Rules.length-1 ? `<button class="btn-move" onclick="moveRule(2,${i},1)">▼</button>` : '<button class="btn-move" style="opacity:0.2" disabled>▼</button>'}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+  attachDragListeners('s2-rule-body', 2);
+  resetResults(2);
+}
+
+// ---- DRAG AND DROP ----
+function attachDragListeners(tbodyId, scenario) {
+  const rows = document.querySelectorAll('#'+tbodyId+' tr[draggable]');
+  rows.forEach(row => {
+    row.addEventListener('dragstart', e => {
+      dragSrcIdx = parseInt(row.dataset.idx);
+      dragScenario = scenario;
+      setTimeout(() => row.classList.add('dragging'), 0);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    row.addEventListener('dragend', () => {
+      row.classList.remove('dragging');
+      document.querySelectorAll('#'+tbodyId+' tr').forEach(r => r.classList.remove('drag-over'));
+    });
+    row.addEventListener('dragover', e => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      document.querySelectorAll('#'+tbodyId+' tr').forEach(r => r.classList.remove('drag-over'));
+      row.classList.add('drag-over');
+    });
+    row.addEventListener('drop', e => {
+      e.preventDefault();
+      const targetIdx = parseInt(row.dataset.idx);
+      if(dragSrcIdx === null || dragSrcIdx === targetIdx || dragScenario !== scenario) return;
+      const rules = scenario===1 ? s1Rules : s2Rules;
+      const moved = rules.splice(dragSrcIdx, 1)[0];
+      rules.splice(targetIdx, 0, moved);
+      dragSrcIdx = null;
+      if(scenario===1) { renderS1(); resetResults(1); }
+      else { renderS2(); }
+      autoSave();
+    });
+  });
+}
+
+// ---- MOVE / DELETE ----
+function moveRule(scenario, idx, dir) {
+  const rules = scenario===1 ? s1Rules : s2Rules;
+  const swap = idx + dir;
+  if(swap < 0 || swap >= rules.length) return;
+  [rules[idx], rules[swap]] = [rules[swap], rules[idx]];
+  if(scenario===1) { renderS1(); resetResults(1); }
+  else { renderS2(); }
+  autoSave();
+}
+function deleteRule(scenario, idx) {
+  s1Rules.splice(idx,1);
+  renderS1();
+  resetResults(1);
+  autoSave();
+}
+function clearRules(scenario) {
+  if(!confirm('Clear all rules? This cannot be undone.')) return;
+  s1Rules = [];
+  renderS1();
+  resetResults(1);
+  autoSave();
+}
+function resetResults(scenario) {
+  const prefix = 's'+scenario;
+  for(let i=1;i<=6;i++) {
+    const l = document.getElementById(prefix+'-light-'+i);
+    const s = document.getElementById(prefix+'-status-'+i);
+    if(l) { l.className='traffic-light pending'; }
+    if(s) { s.className='traffic-status pending'; s.textContent='UNTESTED'; }
+  }
+  const r = document.getElementById(prefix+'-result');
+  if(r) { r.className='result-banner'; r.textContent=''; }
+  document.getElementById(prefix+'-victory').classList.remove('show');
+}
+
+// ---- RULE MATCHING ENGINE ----
+function ipMatches(ruleIp, testIp) {
+  if(ruleIp === 'any' || ruleIp === '0.0.0.0/0') return true;
+  if(ruleIp === testIp) return true;
+  // CIDR check - simple /24 support
+  if(ruleIp.includes('/')) {
+    const [net, bits] = ruleIp.split('/');
+    const mask = ~((1 << (32-parseInt(bits)))-1);
+    const ruleNum = ipToNum(net);
+    const testNum = ipToNum(testIp);
+    return (ruleNum & mask) === (testNum & mask);
+  }
+  return false;
+}
+function ipToNum(ip) {
+  return ip.split('.').reduce((a,b) => (a<<8)|parseInt(b), 0) >>> 0;
+}
+function portMatches(rulePort, testPort) {
+  if(rulePort === 'any') return true;
+  return rulePort.toString() === testPort.toString();
+}
+function evaluatePacket(rules, src, dst, port) {
+  for(const rule of rules) {
+    if(ipMatches(rule.src, src) && ipMatches(rule.dst, dst) && portMatches(rule.port, port)) {
+      return rule.action; // first match wins
+    }
+  }
+  return 'deny'; // implicit deny
+}
+
+// ---- TEST SCENARIO 1 ----
+function testFirewall(scenario) {
+  if(scenario === 1) {
+    const packets = [
+      { src:'10.10.10.5',    dst:'192.168.1.50', port:'80',   wantBlocked:true  },
+      { src:'10.10.10.5',    dst:'192.168.1.50', port:'22',   wantBlocked:true  },
+      { src:'10.10.10.5',    dst:'192.168.1.80', port:'3306', wantBlocked:true  },
+      { src:'192.168.1.10',  dst:'192.168.1.50', port:'22',   wantBlocked:false },
+      { src:'203.0.113.1',   dst:'192.168.1.50', port:'80',   wantBlocked:false },
+      { src:'198.51.100.1',  dst:'192.168.1.50', port:'443',  wantBlocked:false },
+    ];
+    let pass = 0;
+    packets.forEach((pkt, i) => {
+      const result = evaluatePacket(s1Rules, pkt.src, pkt.dst, pkt.port);
+      const blocked = result === 'deny';
+      const correct = blocked === pkt.wantBlocked;
+      if(correct) pass++;
+      setTimeout(() => {
+        const light = document.getElementById('s1-light-'+(i+1));
+        const status = document.getElementById('s1-status-'+(i+1));
+        if(blocked) {
+          light.className = 'traffic-light red';
+          status.className = 'traffic-status blocked';
+          status.textContent = 'BLOCKED';
+        } else {
+          light.className = 'traffic-light green';
+          status.className = 'traffic-status allowed';
+          status.textContent = 'ALLOWED';
+        }
+      }, i * 180);
+    });
+    setTimeout(() => {
+      const r = document.getElementById('s1-result');
+      if(pass === packets.length) {
+        r.className = 'result-banner success';
+        r.textContent = 'FIREWALL CONFIGURED CORRECTLY - All attacker traffic blocked. All legitimate traffic passing.';
+        document.getElementById('s1-victory').classList.add('show');
+      } else if(pass >= 3) {
+        r.className = 'result-banner partial';
+        r.textContent = `PARTIAL - ${pass}/${packets.length} tests passing. Check your rules - some traffic is still wrong.`;
+      } else {
+        r.className = 'result-banner fail';
+        r.textContent = `FAILED - ${pass}/${packets.length} tests passing. Review the brief and check your rule actions and IPs.`;
+      }
+    }, packets.length * 180 + 300);
+
+  } else {
+    // S2 - correct order is deny first, then allow
+    const packets2 = [
+      { src:'10.99.99.1',   dst:'192.168.1.50', port:'80', wantBlocked:true  },
+      { src:'203.0.113.5',  dst:'192.168.1.50', port:'80', wantBlocked:false },
+      { src:'198.51.100.1', dst:'192.168.1.50', port:'80', wantBlocked:false },
+    ];
+    let pass2 = 0;
+    packets2.forEach((pkt, i) => {
+      const result = evaluatePacket(s2Rules, pkt.src, pkt.dst, pkt.port);
+      const blocked = result === 'deny';
+      const correct = blocked === pkt.wantBlocked;
+      if(correct) pass2++;
+      setTimeout(() => {
+        const light = document.getElementById('s2-light-'+(i+1));
+        const status = document.getElementById('s2-status-'+(i+1));
+        if(blocked) {
+          light.className = 'traffic-light red';
+          status.className = 'traffic-status blocked';
+          status.textContent = 'BLOCKED';
+        } else {
+          light.className = 'traffic-light green';
+          status.className = 'traffic-status allowed';
+          status.textContent = 'ALLOWED';
+        }
+      }, i * 220);
+    });
+    setTimeout(() => {
+      const r = document.getElementById('s2-result');
+      if(pass2 === packets2.length) {
+        r.className = 'result-banner success';
+        r.textContent = 'CORRECT ORDER - Deny rule fires first. Attacker blocked. Everyone else still gets through.';
+        document.getElementById('s2-victory').classList.add('show');
+      } else {
+        r.className = 'result-banner fail';
+        r.textContent = 'WRONG ORDER - The attacker is still getting through. Move the Deny rule above the Allow rule.';
+      }
+    }, packets2.length * 220 + 300);
+  }
+}
+
+// ---- SAVE / LOAD ----
+const SAVE_KEY = 'mca-lab-b7a-progress';
+
+function saveProgress() {
+  try {
+    const data = {
+      s1Rules: s1Rules,
+      s2Rules: s2Rules,
+      savedAt: new Date().toLocaleString()
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    showToast();
+    document.getElementById('save-indicator').textContent = 'Saved at ' + data.savedAt;
+  } catch(e) {
+    alert('Could not save - try a different browser.');
+  }
+}
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return;
+    const data = JSON.parse(raw);
+    if(data.s1Rules && data.s1Rules.length > 0) {
+      s1Rules = data.s1Rules;
+    }
+    if(data.s2Rules && data.s2Rules.length > 0) {
+      s2Rules = data.s2Rules;
+    }
+    if(data.savedAt) {
+      document.getElementById('save-indicator').textContent = 'Resumed from ' + data.savedAt;
+    }
+  } catch(e) { /* silent fail */ }
+}
+
+function showToast() {
+  const t = document.getElementById('save-toast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// Auto-save when rules change
+function autoSave() {
+  try {
+    const data = { s1Rules, s2Rules, savedAt: new Date().toLocaleString() };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    document.getElementById('save-indicator').textContent = 'Auto-saved ' + data.savedAt;
+  } catch(e) {}
+}
+
+// Patch moveRule + deleteRule + saveRule to auto-save
+const _origSaveRule = saveRule;
+
+// ---- INIT ----
+loadProgress();
+renderS1();
+renderS2();
+</script>
+</body>
+</html>
